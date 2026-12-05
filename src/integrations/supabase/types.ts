@@ -115,6 +115,13 @@ export type Database = {
             referencedRelation: "activity_partners"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "activities_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "public_activity_partners"
+            referencedColumns: ["id"]
+          },
         ]
       }
       activity_locations: {
@@ -149,6 +156,13 @@ export type Database = {
             columns: ["partner_id"]
             isOneToOne: false
             referencedRelation: "activity_partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activity_locations_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "public_activity_partners"
             referencedColumns: ["id"]
           },
         ]
@@ -627,6 +641,31 @@ export type Database = {
           created_at?: string | null
           id?: string | null
           idea?: string | null
+        }
+        Relationships: []
+      }
+      public_activity_partners: {
+        Row: {
+          id: string | null
+          name: string | null
+          neighborhood: string | null
+          verification_status: string | null
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string | null
+          name?: string | null
+          neighborhood?: string | null
+          verification_status?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          id?: string | null
+          name?: string | null
+          neighborhood?: string | null
+          verification_status?: string | null
+          verified_at?: string | null
         }
         Relationships: []
       }
