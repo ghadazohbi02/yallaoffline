@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/components/yalla/session";
+import { ActivityEditorDialog, EventEditorDialog, PartnerCreateDialog, type EventRow } from "@/components/yalla/admin-editors";
 import {
   getAdminData,
   reviewYouthIdea,
   updatePartnerVerification,
   updateRegistrationStatus,
 } from "@/lib/admin.functions";
-import { pageHead } from "@/lib/community";
+import { pageHead, priceLabel, type Activity } from "@/lib/community";
 
 export const Route = createFileRoute("/admin")({
   head: () => pageHead("Administration", "Protected organizer review panel for Yalla Offline."),
@@ -20,8 +21,13 @@ export const Route = createFileRoute("/admin")({
 function AdminPage() {
   const { user, openJoin } = useSession();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<"activities" | "events" | "ideas" | "partners">("activities");
+  const [tab, setTab] = useState<"manage-activities" | "manage-events" | "partners" | "requests" | "ideas">("manage-activities");
   const [notice, setNotice] = useState("");
+  const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
+  const [activityDialogOpen, setActivityDialogOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<EventRow | null>(null);
+  const [eventDialogOpen, setEventDialogOpen] = useState(false);
+  const [partnerDialogOpen, setPartnerDialogOpen] = useState(false);
 
   const adminQuery = useQuery({
     queryKey: ["admin-data", user?.id],
@@ -62,26 +68,67 @@ function AdminPage() {
         ) : adminQuery.data ? (
           <>
             <div className="admin-tabs">
-              {(["activities", "events", "ideas", "partners"] as const).map((t) => (
+              {(["manage-activities", "manage-events", "partners", "requests", "ideas"] as const).map((t) => (
                 <Button key={t} variant={tab === t ? "secondary" : "outline"} onClick={() => setTab(t)}>
-                  {t === "activities"
-                    ? `Activity requests (${adminQuery.data.actRegs.length})`
-                    : t === "events"
-                      ? `Event requests (${adminQuery.data.evRegs.length})`
-                      : t === "ideas"
-                        ? `Youth ideas (${adminQuery.data.ideas.length})`
-                        : `Partners (${adminQuery.data.partners.length})`}
+                  {t === "manage-activities"
+                    ? `Activities (${adminQuery.data.activities.length})`
+                    : t === "manage-events"
+                      ? `Events (${adminQuery.data.events.length})`
+                      : t === "partners"
+                        ? `Places (${adminQuery.data.partners.length})`
+                        : t === "requests"
+                          ? `Requests (${adminQuery.data.actRegs.length + adminQuery.data.evRegs.length})`
+                          : `Youth ideas (${adminQuery.data.ideas.length})`}
                 </Button>
               ))}
             </div>
             {notice && <p className="status-note mb-4">{notice}</p>}
 
-            {tab === "activities" && (
+            {tab === "manage-activities" && (
               <div>
-                {adminQuery.data.actRegs.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No activity requests yet.</p>
+                <Button className="mb-4" onClick={() => { setEditingActivity(null); setActivityDialogOpen(true); }}>
+                  <Plus size={15} />Add new activity
+                </Button>
+                {adminQuery.data.activities.map((a) => (
+                  <div className="admin-row" key={a.id}>
+                    <div>
+                      <h3>{a.title} ({a.category} · {a.neighborhood})</h3>
+                      <p>{priceLabel(a)} · {a.status} · {a.published ? "Visible" : "Hidden"}</p>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => { setEditingActivity(a); setActivityDialogOpen(true); }}>
+                      <Pencil size={14} />Edit
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === "manage-events" && (
+              <div>
+                <Button className="mb-4" onClick={() => { setEditingEvent(null); setEventDialogOpen(true); }}>
+                  <Plus size={15} />Add new event
+                </Button>
+                {adminQuery.data.events.map((ev) => (
+                  <div className="admin-row" key={ev.id}>
+                    <div>
+                      <h3>{ev.title} ({ev.neighborhood})</h3>
+                      <p>{priceLabel(ev)} · {ev.status} · {ev.is_demo ? "Demo" : "Live"} · {ev.published ? "Visible" : "Hidden"}</p>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => { setEditingEvent(ev); setEventDialogOpen(true); }}>
+                      <Pencil size={14} />Edit
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === "requests" && (
+              <div>
+                {adminQuery.data.actRegs.length === 0 && adminQuery.data.evRegs.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No participation requests yet.</p>
                 ) : (
-                  adminQuery.data.actRegs.map((r) => (
+                  <>
+                  {adminQuery.data.actRegs.map((r) => (
                     <div className="admin-row" key={r.id}>
                       <div>
                         <h3>{r.participant_name} (Age {r.participant_age}) — {r.activities?.title ?? "Activity"}</h3>
@@ -118,17 +165,8 @@ function AdminPage() {
                         </Button>
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
-            )}
-
-            {tab === "events" && (
-              <div>
-                {adminQuery.data.evRegs.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No event requests yet.</p>
-                ) : (
-                  adminQuery.data.evRegs.map((r) => (
+                  ))}
+                  {adminQuery.data.evRegs.map((r) => (
                     <div className="admin-row" key={r.id}>
                       <div>
                         <h3>{r.participant_name} (Age {r.participant_age}) — {r.events?.title ?? "Event"}</h3>
@@ -149,7 +187,8 @@ function AdminPage() {
                         Waitlist
                       </Button>
                     </div>
-                  ))
+                  ))}
+                  </>
                 )}
               </div>
             )}
@@ -195,6 +234,9 @@ function AdminPage() {
 
             {tab === "partners" && (
               <div>
+                <Button className="mb-4" onClick={() => setPartnerDialogOpen(true)}>
+                  <Plus size={15} />Add new place / partner
+                </Button>
                 {adminQuery.data.partners.map((p) => (
                   <div className="admin-row" key={p.id}>
                     <div>
@@ -220,6 +262,24 @@ function AdminPage() {
                 ))}
               </div>
             )}
+
+            <ActivityEditorDialog
+              activity={editingActivity}
+              open={activityDialogOpen}
+              onClose={() => setActivityDialogOpen(false)}
+              onSaved={refresh}
+            />
+            <EventEditorDialog
+              event={editingEvent}
+              open={eventDialogOpen}
+              onClose={() => setEventDialogOpen(false)}
+              onSaved={refresh}
+            />
+            <PartnerCreateDialog
+              open={partnerDialogOpen}
+              onClose={() => setPartnerDialogOpen(false)}
+              onSaved={refresh}
+            />
           </>
         ) : null}
       </section>

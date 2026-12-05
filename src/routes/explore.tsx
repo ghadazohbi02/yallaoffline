@@ -16,9 +16,8 @@ import {
 } from "@/lib/community";
 
 export const Route = createFileRoute("/explore")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    group: typeof search["group"] === "string" ? search["group"] : "All",
-  }),
+  validateSearch: (search: Record<string, unknown>): { group?: string } =>
+    typeof search["group"] === "string" ? { group: search["group"] } : {},
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogueOptions),
   head: () =>
     pageHead(
